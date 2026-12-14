@@ -936,6 +936,97 @@ def _all_stock_targets_succeeded(
         return False
 
 
+_LAST_TW_SCREEN_RESULT: Any = None
+
+
+def _apply_tw_stock_list_overrides(config: Config) -> None:
+    """Merge FIXED_STOCK_LIST and the optional TW daily screen into config.stock_list.
+
+    Screen success: STOCK_LIST = FIXED_STOCK_LIST + top-N screened codes.
+    Screen disabled/failed: STOCK_LIST = FIXED_STOCK_LIST + original STOCK_LIST.
+    With both settings unset this is a no-op. Never raises.
+    """
+    global _LAST_TW_SCREEN_RESULT
+    _LAST_TW_SCREEN_RESULT = None
+    fixed = list(getattr(config, "fixed_stock_list", None) or [])
+    screener_enabled = bool(getattr(config, "tw_screener_enabled", False))
+    if not fixed and not screener_enabled:
+        return
+    try:
+        from src.services.tw_daily_screener import merge_stock_lists, screen_tw_stocks
+
+        screened: List[str] = []
+        if screener_enabled:
+            result = screen_tw_stocks(
+                top_n=getattr(config, "tw_screener_top_n", 10),
+                min_turnover=getattr(config, "tw_screener_min_turnover", 300_000_000),
+                min_price=getattr(config, "tw_screener_min_price", 10.0),
+                exclude_codes=fixed,
+            )
+            _LAST_TW_SCREEN_RESULT = result
+            if result.ok:
+                screened = [pick.code for pick in result.picks]
+                logger.info("TW screener picked %d stocks: %s", len(screened), screened)
+            else:
+                logger.warning(
+                    "TW screener returned no picks (%s), falling back to STOCK_LIST", result.error
+                )
+        base = screened if screened else list(config.stock_list or [])
+        config.stock_list = merge_stock_lists(fixed, base)
+    except Exception as exc:  # noqa: BLE001 - must never break the run
+        logger.warning("Failed to apply TW stock list overrides, keeping STOCK_LIST: %s", exc)
+
+
+def _deliver_premarket_extras(
+    config: Config,
+    args: argparse.Namespace,
+    notifier: Any,
+    results: Optional[List[Any]],
+    market_report: str,
+) -> None:
+    """Append-only extras sent after the original report: TW screen list + pre-market forecast.
+
+    The original report and its notifications are untouched. Never raises.
+    """
+    try:
+        parts: List[str] = []
+        fixed = list(getattr(config, "fixed_stock_list", None) or [])
+        if getattr(config, "tw_screener_enabled", False) and _LAST_TW_SCREEN_RESULT is not None:
+            from src.services.tw_daily_screener import render_screen_section
+
+            parts.append(render_screen_section(_LAST_TW_SCREEN_RESULT, fixed=fixed))
+        if getattr(config, "premarket_forecast_enabled", False):
+            from src.services.premarket_forecast import build_premarket_section
+
+            parts.append(
+                build_premarket_section(
+                    results or [],
+                    market_report or "",
+                    big_move_points=getattr(config, "premarket_night_big_move_points", 300),
+                    mild_move_points=getattr(config, "premarket_night_mild_move_points", 100),
+                )
+            )
+        if not parts:
+            return
+        content = "\n\n---\n\n".join(parts)
+        try:
+            stamp = datetime.now(timezone(timedelta(hours=8))).strftime("%Y%m%d_%H%M")
+            path = notifier.save_report_to_file(content, f"premarket_{stamp}.md")
+            logger.info("Saved pre-market extras report: %s", path)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed to save pre-market extras report: %s", exc)
+        if getattr(args, "dry_run", False) or getattr(args, "no_notify", False):
+            logger.info("Pre-market extras notification skipped (dry-run or no-notify)")
+            return
+        if notifier is not None and notifier.is_available():
+            if notifier.send(content, email_send_to_all=True, route_type="report"):
+                logger.info("Sent pre-market extras notification")
+            else:
+                logger.warning("Failed to send pre-market extras notification")
+    except Exception as exc:  # noqa: BLE001 - never break the original report
+        logger.warning("Pre-market extras failed: %s", exc)
+
+
 def run_full_analysis(
     config: Config,
     args: argparse.Namespace,
@@ -997,6 +1088,8 @@ def run_full_analysis(
         # Issue #529: Hot-reload STOCK_LIST from .env on each scheduled run
         if stock_codes is None and portfolio_stock_codes is None and refresh_watchlist:
             config.refresh_stock_list()
+        if stock_codes is None and portfolio_stock_codes is None:
+            _apply_tw_stock_list_overrides(config)
 
         using_config_stock_list = stock_codes is None and portfolio_stock_codes is None
         effective_codes = stock_codes if stock_codes is not None else config.stock_list
@@ -1328,6 +1421,8 @@ def run_full_analysis(
                     f"{emoji} {r.name}({r.code}): {r.operation_advice} | "
                     f"Score {r.sentiment_score} | {r.trend_prediction}"
                 )
+
+        _deliver_premarket_extras(config, args, pipeline.notifier, results, market_report)
 
         logger.info("\nTask execution completed")
 
@@ -2088,6 +2183,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 override_region=effective_region,
                 trigger_source="cli",
             )
+            if market_review_result:
+                _deliver_premarket_extras(
+                    config, args, notifier, [], _market_review_report_text(market_review_result)
+                )
             return 0 if market_review_result else 1
 
         # 模式2: 定时任务模式

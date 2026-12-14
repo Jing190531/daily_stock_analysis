@@ -522,6 +522,14 @@ daily_stock_analysis/
 | `DAILY_MARKET_CONTEXT_ENABLED` | 将当日大盘环境摘要注入个股分析 Prompt，并在高风险/退潮环境下软化激进买入建议；默认开启，设为 `false` 后仍可运行大盘复盘 | `true` |
 | `MARKET_REVIEW_REGION` | 大盘复盘市场区域：cn(A股)、hk(港股)、us(美股)、jp(日股)、kr(韩股)、tw(台股)、both(全部六市场)，支持逗号子集（如 cn,tw） | `cn` |
 | `MARKET_REVIEW_COLOR_SCHEME` | 大盘复盘指数涨跌颜色：`green_up`=绿涨红跌（默认），`red_up`=红涨绿跌 | `green_up` |
+| `FIXED_STOCK_LIST` | 台股固定追踪代码（需带 `.TW`/`.TWO` 后缀，如 `006208.TW`），总是合并到分析列表最前面 | 空 |
+| `TW_SCREENER_ENABLED` | 台股每日规则筛选（今日篩選名單）：开启后 `STOCK_LIST` = `FIXED_STOCK_LIST` + 筛选前 N 名；筛选失败回退原 `STOCK_LIST`。数据源：TWSE OpenAPI（STOCK_DAY_ALL、处置/变更交易名单）、yfinance `.TW` 日线、TWSE T86 三大法人 | `false` |
+| `TW_SCREENER_TOP_N` | 每日筛选股票数量 | `10` |
+| `TW_SCREENER_MIN_TURNOVER` | 筛选流动性门槛：最近一日成交值（新台币） | `300000000` |
+| `TW_SCREENER_MIN_PRICE` | 筛选最低股价 | `10` |
+| `PREMARKET_FORECAST_ENABLED` | 開盤前情報整合預測：隔夜美股（道琼/纳斯达克/费半/台积电 ADR）+ 台指期夜盘（TAIFEX 官方 CSV）+ 原报告结论，规则式输出开盘方向与调整后操作建议；作为独立段落追加推送，不改写原报告 | `false` |
+| `PREMARKET_NIGHT_BIG_MOVE_POINTS` | 夜盘大涨/大跌门槛（点）：`>=` 时空方语气降级为中性（如「可观察开盘后再决定」），`<= -` 时维持/加强看空 | `300` |
+| `PREMARKET_NIGHT_MILD_MOVE_POINTS` | 夜盘小幅涨跌门槛（点） | `100` |
 | `TRADING_DAY_CHECK_ENABLED` | 交易日检查：默认 `true`，非交易日跳过执行；设为 `false` 或使用 `--force-run` 可强制执行（Issue #373） | `true` |
 | `SCHEDULE_ENABLED` | 启用定时任务 | `false` |
 | `SCHEDULE_TIME` | 定时执行时间 | `18:00` |

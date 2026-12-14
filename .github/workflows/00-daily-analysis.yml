@@ -450,6 +450,21 @@ jobs:
           MARKET_REVIEW_ENABLED: ${{ vars.MARKET_REVIEW_ENABLED || secrets.MARKET_REVIEW_ENABLED || 'true' }}
           ANALYSIS_DELAY: ${{ vars.ANALYSIS_DELAY || secrets.ANALYSIS_DELAY || '0' }}
           TRADING_DAY_CHECK_ENABLED: ${{ vars.TRADING_DAY_CHECK_ENABLED || secrets.TRADING_DAY_CHECK_ENABLED || 'true' }}
+
+          # ==========================================
+          # 台股：固定追蹤 + 每日篩選 + 開盤前情報整合預測（皆為附加段落，不改原報告）
+          # ==========================================
+          # 固定追蹤代碼（台股請帶 .TW / .TWO 後綴），永遠排在分析清單最前面
+          FIXED_STOCK_LIST: ${{ vars.FIXED_STOCK_LIST || secrets.FIXED_STOCK_LIST || '006208.TW' }}
+          # 每日規則篩選上市股票前 N 名；開啟時 STOCK_LIST = FIXED_STOCK_LIST + 篩選結果，失敗時回退原 STOCK_LIST
+          TW_SCREENER_ENABLED: ${{ vars.TW_SCREENER_ENABLED || secrets.TW_SCREENER_ENABLED || 'true' }}
+          TW_SCREENER_TOP_N: ${{ vars.TW_SCREENER_TOP_N || secrets.TW_SCREENER_TOP_N || '10' }}
+          TW_SCREENER_MIN_TURNOVER: ${{ vars.TW_SCREENER_MIN_TURNOVER || secrets.TW_SCREENER_MIN_TURNOVER }}
+          TW_SCREENER_MIN_PRICE: ${{ vars.TW_SCREENER_MIN_PRICE || secrets.TW_SCREENER_MIN_PRICE }}
+          # 隔夜美股 + 台指期夜盤 + 原報告結論 → 開盤預測（夜盤漲跌點數門檻可調）
+          PREMARKET_FORECAST_ENABLED: ${{ vars.PREMARKET_FORECAST_ENABLED || secrets.PREMARKET_FORECAST_ENABLED || 'true' }}
+          PREMARKET_NIGHT_BIG_MOVE_POINTS: ${{ vars.PREMARKET_NIGHT_BIG_MOVE_POINTS || secrets.PREMARKET_NIGHT_BIG_MOVE_POINTS }}
+          PREMARKET_NIGHT_MILD_MOVE_POINTS: ${{ vars.PREMARKET_NIGHT_MILD_MOVE_POINTS || secrets.PREMARKET_NIGHT_MILD_MOVE_POINTS }}
           
           # ==========================================
           # 系统配置

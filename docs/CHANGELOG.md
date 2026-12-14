@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] 新增台股「開盤前情報整合預測」（`PREMARKET_FORECAST_ENABLED`，默认关闭）：隔夜美股（道琼/纳斯达克/费半/台积电 ADR）+ 台指期夜盘（TAIFEX 官方 CSV）+ 原报告结论，规则式输出开盘方向、强弱与调整后操作建议，夜盘大涨降级空方语气、大跌维持/加强看空；作为独立段落追加，不改写原报告，任一数据源失败显示「資料暫缺」。
+- [新功能] 新增台股每日规则筛选（`TW_SCREENER_ENABLED`，默认关闭）与固定追踪列表 `FIXED_STOCK_LIST`：开启后分析列表 = 固定代码 + 技术面筛选前 N 名（`TW_SCREENER_TOP_N`），附「今日篩選名單」段落；筛选失败回退原 `STOCK_LIST`，不中断主流程。
 - [改进] CI 瘦身：PR 仅改文档或 `tests/fixtures/**` 时以 `docs-contract-tests` 替代三分片后端全量测试；`docker-build` 保留运行时输入触发并排除前端测试与 Markdown 改动；前端仅改单元测试文件时 `web-gate` 跳过构建与 Playwright（非 PR 事件触发 `web-gate` 时仍执行完整构建与 Playwright，`docker-build` 与文档契约后端全量在非 PR 事件下保持兜底）。
 
 - [新功能] 新增 DSA 内部因子契约（`FactorDefinition`/`FactorSnapshot`/`CandidatePoolRun`/`CandidateFactorScore`，契约版本 1.0）：将选股 `factor_scores` 映射为带字段版本、来源、数据质量与降级原因的内部结构（#1902 P0）；仅新增 schema 与纯映射函数，不改变现有选股、API、回测与 DecisionSignal 行为。`ScreenResult.created_at` 改为带本地偏移的 ISO 字符串（按部署进程本地时钟换算为 UTC），`pick_to_factor_snapshot` 的显式 `computed_at` 同样归一化；内置引擎来源守卫的作用域已修正，原创的 `factor_mapping.py` 不再被误判为 AlphaSift 派生文件。

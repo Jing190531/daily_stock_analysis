@@ -1367,6 +1367,19 @@ class Config:
     # 大盘复盘市场区域：cn(A股)、hk(港股)、us(美股)、jp(日股)、kr(韩股)、tw(台股)、both(全部市场)
     market_review_region: str = "cn"
     market_review_color_scheme: str = "green_up"
+    # 開盤前情報整合預測（隔夜美股 + 台指期夜盤 + 原報告結論）：默认关闭（opt-in），
+    # 仅追加独立段落，不改写原报告；夜盘涨跌点数阈值用于调整语气
+    premarket_forecast_enabled: bool = False
+    premarket_night_big_move_points: int = 300
+    premarket_night_mild_move_points: int = 100
+    # 台股每日规则筛选（今日篩選名單）：默认关闭；开启后 STOCK_LIST = FIXED_STOCK_LIST + 筛选前 N 名，
+    # 筛选失败时回退到原 STOCK_LIST（并仍合并 FIXED_STOCK_LIST）
+    tw_screener_enabled: bool = False
+    tw_screener_top_n: int = 10
+    tw_screener_min_turnover: int = 300_000_000
+    tw_screener_min_price: float = 10.0
+    # 固定追踪代码（例如 006208.TW），总是合并到分析列表最前面；默认空 = 无行为变化
+    fixed_stock_list: List[str] = field(default_factory=list)
     # 交易日检查：默认启用，非交易日跳过执行；设为 false 或 --force-run 可强制执行（Issue #373）
     trading_day_check_enabled: bool = True
 
@@ -2413,6 +2426,37 @@ class Config:
             market_review_color_scheme=cls._parse_market_review_color_scheme(
                 os.getenv('MARKET_REVIEW_COLOR_SCHEME', 'green_up')
             ),
+            premarket_forecast_enabled=parse_env_bool(os.getenv('PREMARKET_FORECAST_ENABLED'), False),
+            premarket_night_big_move_points=parse_env_int(
+                os.getenv('PREMARKET_NIGHT_BIG_MOVE_POINTS'),
+                300,
+                field_name='PREMARKET_NIGHT_BIG_MOVE_POINTS',
+                minimum=1,
+                maximum=5000,
+            ),
+            premarket_night_mild_move_points=parse_env_int(
+                os.getenv('PREMARKET_NIGHT_MILD_MOVE_POINTS'),
+                100,
+                field_name='PREMARKET_NIGHT_MILD_MOVE_POINTS',
+                minimum=1,
+                maximum=5000,
+            ),
+            tw_screener_enabled=parse_env_bool(os.getenv('TW_SCREENER_ENABLED'), False),
+            tw_screener_top_n=parse_env_int(
+                os.getenv('TW_SCREENER_TOP_N'), 10, field_name='TW_SCREENER_TOP_N', minimum=1, maximum=50
+            ),
+            tw_screener_min_turnover=parse_env_int(
+                os.getenv('TW_SCREENER_MIN_TURNOVER'),
+                300_000_000,
+                field_name='TW_SCREENER_MIN_TURNOVER',
+                minimum=0,
+            ),
+            tw_screener_min_price=parse_env_float(
+                os.getenv('TW_SCREENER_MIN_PRICE'), 10.0, field_name='TW_SCREENER_MIN_PRICE', minimum=0.0
+            ),
+            fixed_stock_list=[
+                c.strip().upper() for c in split_stock_list(os.getenv('FIXED_STOCK_LIST', '')) if c.strip()
+            ],
             trading_day_check_enabled=os.getenv('TRADING_DAY_CHECK_ENABLED', 'true').lower() != 'false',
             webui_enabled=os.getenv('WEBUI_ENABLED', 'false').lower() == 'true',
             webui_host=os.getenv('WEBUI_HOST', '127.0.0.1'),
