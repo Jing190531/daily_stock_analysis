@@ -464,7 +464,7 @@ def _fmt_pct(value: Optional[float]) -> str:
     return f"{value:+.2f}%" if value is not None else "—"
 
 
-def render_overnight_summary(snapshot: OvernightSnapshot) -> str:
+def render_overnight_summary(snapshot: OvernightSnapshot, now: Optional[datetime] = None) -> str:
     lines = ["### 🌙 隔夜消息摘要", "", "| 項目 | 收盤 | 漲跌幅 |", "| --- | --- | --- |"]
     if snapshot.us:
         for q in snapshot.us:
@@ -492,6 +492,9 @@ def render_overnight_summary(snapshot: OvernightSnapshot) -> str:
         )
     if us_date:
         lines.append(f"- 美股資料日期：{us_date}（美東）")
+    now = (now or datetime.now(TAIPEI_TZ)).astimezone(TAIPEI_TZ)
+    if night is not None and night.trade_date == now.strftime("%Y/%m/%d") and (now.hour, now.minute) >= (13, 45):
+        lines.append("- 註：此夜盤已反映於今日日盤；下一個夜盤數據需明晨 05:00 收盤後才會更新。")
     return "\n".join(lines)
 
 

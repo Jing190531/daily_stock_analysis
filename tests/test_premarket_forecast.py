@@ -101,6 +101,15 @@ class ForecastToneTest(unittest.TestCase):
         self.assertIn("開盤前情報整合預測", text)
         self.assertIn("資料暫缺", text)
 
+    def test_stale_night_note_after_day_session(self):
+        from datetime import datetime
+
+        snap = _snapshot(100)
+        after_close = datetime(2026, 12, 14, 18, 0, tzinfo=pf.TAIPEI_TZ)
+        morning = datetime(2026, 12, 14, 8, 30, tzinfo=pf.TAIPEI_TZ)
+        self.assertIn("已反映於今日日盤", pf.render_overnight_summary(snap, now=after_close))
+        self.assertNotIn("已反映於今日日盤", pf.render_overnight_summary(snap, now=morning))
+
     def test_build_section_never_raises(self):
         with patch.object(pf, "fetch_overnight_snapshot", side_effect=RuntimeError("x")):
             text = pf.build_premarket_section([_stock()], "")
